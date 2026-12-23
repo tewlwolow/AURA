@@ -9,9 +9,9 @@ local WtC
 
 -- Resolve rain type per particle amount set in Watch the Skies --
 local function getRainType(particleAmount)
-    if particleAmount < 1800 then
+    if particleAmount < 1500 then
         return "light"
-    elseif particleAmount < 2800 then
+    elseif particleAmount < 2100 then
         return "medium"
     else
         return "heavy"

@@ -342,17 +342,24 @@ function this.flushManifestFile()
 	})
 end
 
-local function getWeatherSounds()
+local function getBuildWeatherSounds()
+	-- Get the original vanilla sound objects.
 	local ashSound = tes3.getSound("ashstorm")
 	local blightSound = tes3.getSound("Blight")
 	local blizzardSound = tes3.getSound("BM Blizzard")
 	local rainSound = tes3.getSound("Rain")
 	local thunderSound = tes3.getSound("rain heavy")
 
+	-- Create independent sound objects using the original filepaths.
+	local customAshSound = createSound("tew_ashstorm", ashSound.filename)
+	local customBlightSound = createSound("tew_blight", blightSound.filename)
+	local customBlizzardSound = createSound("tew_blizzard", blizzardSound.filename)
+
+	-- Feed the independent objects into the interior weather tables.
 	for type in pairs(soundData.interiorWeather) do
-		table.insert(soundData.interiorWeather[type], 6, ashSound)
-		table.insert(soundData.interiorWeather[type], 7, blightSound)
-		table.insert(soundData.interiorWeather[type], 9, blizzardSound)
+		table.insert(soundData.interiorWeather[type], 6, customAshSound)
+		table.insert(soundData.interiorWeather[type], 7, customBlightSound)
+		table.insert(soundData.interiorWeather[type], 9, customBlizzardSound)
 	end
 
 	table.insert(soundData.weatherLoops, rainSound)
@@ -381,7 +388,6 @@ end
 
 function this.build()
 	--event.register("loaded", getWeatherSounds) -- Needed to do after initialisation, errors out otherwise
-	getWeatherSounds()
 
 	manifest = json.loadfile(manifestPath) or {}
 
@@ -396,6 +402,7 @@ function this.build()
 	buildRain()
 	buildThunders()
 	buildStaticsSounds()
+	getBuildWeatherSounds()
 
 	checkForRemovedFiles()
 	-- Write manifest file if it was modified

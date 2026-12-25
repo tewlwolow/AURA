@@ -141,6 +141,7 @@ local function cellCheck(e)
 
 	local regionObject = tes3.getRegion(true)
 	if not regionObject then regionObject = common.getFallbackRegion() end
+	debugLog("Detected region: " .. regionObject.id)
 	local transitionScalarNow = regionObject.weather.controller.transitionScalar
 
 	weather = regionObject.weather.index

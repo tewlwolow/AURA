@@ -33,9 +33,9 @@ function this.fade(options)
     local trackId = track and track.id
     local ref = options.reference
     local removeTrack = options.removeTrack -- Whether to remove the track after fading it out
-    local saveVolume = options.saveVolume -- Save resulting targetVolume to config after fade?
-    local onSuccess = options.onSuccess -- Function to execute after successful fade
-    local onFail = options.onFail -- Function to execute if failure arises during fade
+    local saveVolume = options.saveVolume   -- Save resulting targetVolume to config after fade?
+    local onSuccess = options.onSuccess     -- Function to execute after successful fade
+    local onFail = options.onFail           -- Function to execute if failure arises during fade
     local isTrackUnattached = not ref
 
     local function tryLater(options)
@@ -123,7 +123,8 @@ function this.fade(options)
 
         -- ### Fail state begin ### --
         if (not track) or (isTrackUnattached and not track:isPlaying()) or (ref and not tes3.getSoundPlaying { sound = track, reference = ref }) then
-            debugLog("[%s] %s suddenly not playing on ref %s. Canceling fade %s timers.", moduleName, trackId, ref or "(unattached)", fadeType)
+            debugLog("[%s] %s suddenly not playing on ref %s. Canceling fade %s timers.", moduleName, trackId,
+                ref or "(unattached)", fadeType)
 
             fadeInProgress.iterTimer:cancel()
             fadeInProgress.currentVolume = currentVolume

@@ -38,7 +38,7 @@ this.cellTypesSmall = {
 
 -- Tent interiors --
 this.cellTypesTent = {
-	"in_ashl_tent_0",
+	"in_ashl_tent",
 	"drs_tnt",
 	"_in_drs_tnt_0",
 	"a1_dat_srt_in_0",      -- Sea Rover's Tent

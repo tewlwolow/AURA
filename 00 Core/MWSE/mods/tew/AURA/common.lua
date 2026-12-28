@@ -61,6 +61,7 @@ this.windows = {
 	"palacewin",
 	"triwin",
 	"_windowin_",
+	"dome",
 }
 
 local defaultModData = {

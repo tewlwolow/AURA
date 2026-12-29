@@ -5,7 +5,6 @@ this.cell = nil
 this.playerUnderwater = false
 this.volumeModifiedWeatherLoop = nil
 this.altitude = nil
-this.altitudeWindVolume = nil
 this.windoors = {}
 this.exteriorDoors = {}
 this.staticsCache = {}

@@ -2,6 +2,7 @@
 
 local this = {}
 
+local altitude = require("tew.AURA.altitude")
 local cellData = require("tew.AURA.cellData")
 local common = require("tew.AURA.common")
 local defaults = require("tew.AURA.defaults")
@@ -63,6 +64,10 @@ function this.getVolume(options)
 
     local config = options.config or mwse.loadConfig("AURA", defaults)
     local moduleVol = options.moduleVol or config.volumes.modules[moduleName].volume / 100
+    -- With altitude scaling on, the altitude range replaces the wind base volume --
+    if moduleName == "wind" and config.altitudeWind and not options.moduleVol then
+        moduleVol = altitude.getWindVolume(config) or moduleVol
+    end
     local moduleSoundConfig = this.getModuleSoundConfig(moduleName)
     local weatherMult = moduleSoundConfig.mult or 1
 
@@ -78,6 +83,10 @@ function this.getVolume(options)
     else
         debugLog("[%s] moduleVol: %s | weather: %s | weatherMult: %s", moduleName, moduleVol, weather, weatherMult)
         volume = moduleVol * weatherMult
+    end
+
+    if config.altitudeAmbient and (moduleName == "outdoor" or moduleName == "populated") then
+        volume = volume * altitude.getAmbientMult(config)
     end
 
     if cellData.cell then

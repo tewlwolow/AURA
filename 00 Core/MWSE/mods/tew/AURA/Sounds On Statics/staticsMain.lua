@@ -450,7 +450,7 @@ local function proximityCheck(ref)
     ------------------------ Shelter stuff --------------------------
     if (not currentShelter.ref)
         and (isShelter)
-        and (playerPos:distance(refPos) < 280)
+        and (playerPos:distance(refPos) < 350)
         and (common.isRefSheltered { targetRef = ref }) then
         debugLog("Player entered shelter.")
         currentShelter.ref = ref

@@ -2,6 +2,7 @@ local cellData = require("tew.AURA.cellData")
 local common = require("tew.AURA.common")
 local config = require("tew.AURA.config")
 local defaults = require("tew.AURA.defaults")
+local fader = require("tew.AURA.fader")
 local modules = require("tew.AURA.modules")
 local moduleData = modules.data
 local sounds = require("tew.AURA.sounds")
@@ -132,7 +133,15 @@ local function windCheck(e)
     local useLast = (windType == windTypeLast) or false
 
     -- Transition filter chunk --
-    -- TODO: don't call sounds.play when ext->ext in same region if same conditions. OA too.
+    if useLast
+        and cell.isOrBehavesAsExterior
+        and not common.checkCellDiff(cell, cellLast)
+        and modules.getCurrentlyPlaying(moduleName)
+        and not fader.isRunning { module = moduleName } then
+        debugLog("Ext -> ext, same conditions. Returning.")
+        updateConditions()
+        return
+    end
     if (windType == windTypeLast)
         and (common.checkCellDiff(cell, cellLast) == false)
         and not (cell ~= cellLast) then

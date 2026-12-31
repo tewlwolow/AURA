@@ -3,6 +3,7 @@ local climates = require("tew.AURA.Ambient.Outdoor.outdoorClimates")
 local config = require("tew.AURA.config")
 local common = require("tew.AURA.common")
 local defaults = require("tew.AURA.defaults")
+local fader = require("tew.AURA.fader")
 local modules = require("tew.AURA.modules")
 local moduleData = modules.data
 local sounds = require("tew.AURA.sounds")
@@ -159,6 +160,15 @@ local function cellCheck(e)
 	local useLast = (timeNow == timeLast and weatherNow == weatherLast and climateNow == climateLast) or false
 
 	-- Transition filter chunk --
+	if useLast
+		and cell.isOrBehavesAsExterior and not isOpenPlaza(cell)
+		and not common.checkCellDiff(cell, cellLast)
+		and modules.getCurrentlyPlaying(moduleName)
+		and not fader.isRunning { module = moduleName } then
+		debugLog("Ext -> ext, same conditions. Returning.")
+		updateConditions()
+		return
+	end
 	if useLast and (cell == cellLast) then
 		debugLog("Found same cell, same conditions. Returning.")
 		updateConditions(true)

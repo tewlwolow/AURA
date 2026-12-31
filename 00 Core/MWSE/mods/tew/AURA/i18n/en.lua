@@ -67,6 +67,7 @@ this.messages = {
 	altitude = "Altitude",
 	underwater = "underwater",
 	adjustingAuto = "Adjusting automatically",
+	rainNotAdjustable = "Volume can't be adjusted here: there is no variable rain sound for this weather. Check that variable rain sounds are enabled in the MCM.",
 	module = "Module",
 	configOption = "Config option",
 	mcmTab = "Mod config tab",

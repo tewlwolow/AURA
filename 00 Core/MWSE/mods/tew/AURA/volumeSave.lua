@@ -159,7 +159,13 @@ local function updateTooltip(trackInfo, sc)
     local cv = messages.currentVolume
     local ft = messages.formulaTip
 
-    local info = ("%s\n\n%s: %s%%\n%s: %s%%"):format(ft, bv, baseVol, cv, currentVol)
+    local info
+    if sc.altitudeAffected then
+        info = ("%s: %s%%\n%s: %s%%\n%s: %s"):format(bv, baseVol, cv, currentVol,
+            messages.altitude, math.round(cellData.altitude or 0, 1))
+    else
+        info = ("%s\n\n%s: %s%%\n%s: %s%%"):format(ft, bv, baseVol, cv, currentVol)
+    end
     trackInfo:unregister(tes3.uiEvent.help)
     sc.tooltipData.liveUpdateInfo = info
     addTooltip(trackInfo, sc.tooltipData)
@@ -278,7 +284,7 @@ local function doExtremes()
         if fader.isRunning { module = "shelterWeather" } or cellData.volumeModifiedWeatherLoop then
             trackInfo.text = ("%s: %s\n%s: %s%% [?]"):format(cw.name, track.id, messages.adjustingAuto,
                 math.round(track.volume, 2) * 100)
-            addTooltip(trackInfo, {configOption = "shelterWeather"})
+            addTooltip(trackInfo, { configOption = "shelterWeather" })
             return
         end
 
@@ -293,7 +299,7 @@ local function doExtremes()
         if cellData.playerUnderwater and config.underwaterRain then
             trackInfo.text = ("%s\n%s: %s%% [?]"):format(trackInfo.text, messages.adjustingAuto,
                 math.round(track.volume, 2) * 100)
-            addTooltip(trackInfo, {configOption = "underwaterRain"})
+            addTooltip(trackInfo, { configOption = "underwaterRain" })
             return
         end
 
@@ -307,7 +313,17 @@ local function doRain()
     if (this.cell.isOrBehavesAsExterior) and cw and cw.rainLoopSound and cw.rainLoopSound:isPlaying() then
         track = cw.rainLoopSound
         rainType = cellData.rainType[cw.index]
-        if not rainType then return end -- Needs variable rain sounds. TODO: maybe add tooltip
+        if not rainType then -- Needs variable rain sounds
+            local entry = createEntry()
+            local trackInfo = entry:findChild(this.id_trackInfo)
+            trackInfo.text = ("%s: %s [?]"):format(cw.name, track.id)
+            trackInfo:register(tes3.uiEvent.help, function()
+                local tooltip = tes3ui.createTooltipMenu()
+                local label = tooltip:createLabel { text = messages.rainNotAdjustable }
+                label.wrapText = true
+            end)
+            return
+        end
     else
         return
     end
@@ -321,7 +337,7 @@ local function doRain()
     if fader.isRunning { module = "shelterWeather" } or cellData.volumeModifiedWeatherLoop then
         trackInfo.text = ("%s (%s): %s\n%s: %s%% [?]"):format(cw.name, rainType, track.id, messages.adjustingAuto,
             math.round(track.volume, 2) * 100)
-        addTooltip(trackInfo, {configOption = "shelterWeather"})
+        addTooltip(trackInfo, { configOption = "shelterWeather" })
         return
     end
 
@@ -336,7 +352,7 @@ local function doRain()
     if cellData.playerUnderwater and config.underwaterRain then
         trackInfo.text = ("%s\n%s: %s%% [?]"):format(trackInfo.text, messages.adjustingAuto,
             math.round(track.volume, 2) * 100)
-        addTooltip(trackInfo, {configOption = "underwaterRain"})
+        addTooltip(trackInfo, { configOption = "underwaterRain" })
         return
     end
 
@@ -417,12 +433,14 @@ local function doModules()
                 end
             end
             trackInfo.text = ("%s: %s: %s"):format(moduleName, messages.tracksPlaying, #info)
-            tooltipExtraInfo = ("[%s]: [%s] >> [%s]\n%s"):format(messages.track, messages.door, messages.doorDestinationCell, table.concat(info, "\n"))
+            tooltipExtraInfo = ("[%s]: [%s] >> [%s]\n%s"):format(messages.track, messages.door,
+                messages.doorDestinationCell, table.concat(info, "\n"))
         elseif moduleName == "wind" then
             if isExterior then
                 if config.altitudeWind and not isUnderwater then
                     configOption = "altitudeWind"
-                    trackInfo.text = ("%s: %s\n%s: %s%%"):format(moduleName, track.id, messages.adjustingAuto, lastVolumePercent)
+                    trackInfo.text = ("%s: %s\n%s: %s%%"):format(moduleName, track.id, messages.adjustingAuto,
+                        lastVolumePercent)
                     tooltipExtraInfo = ("%s: %s"):format(messages.altitude, math.round(cellData.altitude or 0, 1))
                     entryCreateSlider = false
                 else
@@ -473,9 +491,15 @@ local function doModules()
             if sc.tooltipShowVolumeStates ~= false then sc.tooltipShowVolumeStates = true end
         end
 
+        if config.altitudeAmbient and isExterior and not isUnderwater
+            and (moduleName == "outdoor" or moduleName == "populated") then
+            sc.altitudeAffected = true
+            sc.tooltipShowVolumeStates = true
+        end
+
         sc.key = configKey or "volume"
         sc.moduleName = moduleName
-        sc.tooltipData = {configOption = configOption, extraInfo = tooltipExtraInfo}
+        sc.tooltipData = { configOption = configOption, extraInfo = tooltipExtraInfo }
 
         if not trackInfo.text or trackInfo.text == "" then
             trackInfo.text = ("%s: %s"):format(moduleName, track.id)

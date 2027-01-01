@@ -401,6 +401,10 @@ pageMisc:createYesNoButton {
 	variable = registerVariable("altitudeAmbient"),
 	restartRequired = true,
 }
+pageMisc:createYesNoButton {
+	label = messages.altitudeAmbientRelative,
+	variable = registerVariable("altitudeAmbientRelative"),
+}
 pageMisc:createSlider {
 	label = string.format("%s %s = %s%%. %s %%", messages.altitudeAmbientVolMin, messages.default, defaults.volumes.misc.altitudeAmbientVolMin, messages.volume),
 	min = 0,

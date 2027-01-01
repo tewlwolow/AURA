@@ -39,6 +39,7 @@ return {
     windSounds = true,
     altitudeWind = true,
     altitudeAmbient = true,
+    altitudeAmbientRelative = true,
     rainSounds = true,
     thunderSounds = true,
     thunderSoundsDelay = true,

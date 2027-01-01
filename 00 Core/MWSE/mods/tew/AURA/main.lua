@@ -104,16 +104,6 @@ local function init()
         mwse.log(string.format("[%s %s] %s PCMain.lua", modName, version, messages.loadingFile))
         dofile("Data Files\\MWSE\\mods\\tew\\AURA\\PC\\PCMain.lua")
     end
-
-    -- Old version deleter --
-    if lfs.directoryexists("Data Files\\MWSE\\mods\\AURA") then
-        lfs.rmdir("Data Files\\MWSE\\mods\\AURA", true)
-        mwse.log(string.format("[%s %s] %s", modName, version, messages.oldFolderDeleted))
-    end
-    if lfs.directoryexists("Data Files\\MWSE\\mods\\tew\\AURA\\Misc\\travelFee.lua") then
-        os.remove("Data Files\\MWSE\\mods\\tew\\AURA\\Misc\\travelFee.lua")
-        mwse.log(string.format("[%s %s] %s: travelFee.lua.", modName, version, messages.oldFileDeleted))
-    end
 end
 
 -- Registers MCM menu --

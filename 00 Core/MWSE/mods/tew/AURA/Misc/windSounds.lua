@@ -2,17 +2,15 @@ local cellData = require("tew.AURA.cellData")
 local common = require("tew.AURA.common")
 local config = require("tew.AURA.config")
 local defaults = require("tew.AURA.defaults")
+local fader = require("tew.AURA.fader")
 local modules = require("tew.AURA.modules")
 local moduleData = modules.data
 local sounds = require("tew.AURA.sounds")
-local fader = require("tew.AURA.fader")
 local moduleName = "wind"
 local playInteriorWind = config.playInteriorWind
 local windType, cell
 local windTypeLast, cellLast
-local interiorTimer, altitudeWindTimer
-local MIN_ALT, MAX_ALT = 0,
-    15000 -- Maybe do lower for max. 15k is Red Mountain, rest of the world is considerably lower on average
+local interiorTimer
 
 local debugLog = common.debugLog
 
@@ -33,37 +31,6 @@ local function getWindType(cSpeed)
     end
 end
 
-local function updateAltitudeStats()
-    local mp = tes3.mobilePlayer
-    if not mp
-        or mp.waiting
-        or mp.sleeping
-        or mp.traveling
-        or not cellData.cell
-        or not cellData.cell.isOrBehavesAsExterior then
-        cellData.altitude = nil
-        return
-    end
-
-    local altitude = mp.position:copy().z
-    if (not cellData.playerUnderwater)
-        and (altitude < 0)
-        and (cellData.altitude) and (cellData.altitude >= 0) then
-        altitude = cellData.altitude
-    else
-        cellData.altitude = altitude
-    end
-    local minVol = config.volumes.misc.altitudeWindVolMin / 100
-    local maxVol = config.volumes.misc.altitudeWindVolMax / 100
-    local min, max = minVol, maxVol
-    if min > max then
-        min = maxVol
-        max = minVol
-    end
-    local vol = math.round(math.remap(math.clamp(altitude, MIN_ALT, MAX_ALT), MIN_ALT, MAX_ALT, min, max), 2)
-    cellData.altitudeWindVolume = cellData.playerUnderwater and min or vol
-end
-
 local function updateConditions(resetInteriorTimerFlag)
     if resetInteriorTimerFlag
         and interiorTimer
@@ -71,7 +38,6 @@ local function updateConditions(resetInteriorTimerFlag)
         and not table.empty(cellData.windoors) then
         interiorTimer:reset()
     end
-    if altitudeWindTimer then altitudeWindTimer:reset() end
     windTypeLast = windType
     cellLast = cell
 end
@@ -167,7 +133,15 @@ local function windCheck(e)
     local useLast = (windType == windTypeLast) or false
 
     -- Transition filter chunk --
-    -- TODO: don't call sounds.play when ext->ext in same region if same conditions. OA too.
+    if useLast
+        and cell.isOrBehavesAsExterior
+        and not common.checkCellDiff(cell, cellLast)
+        and modules.getCurrentlyPlaying(moduleName)
+        and not fader.isRunning { module = moduleName } then
+        debugLog("Ext -> ext, same conditions. Returning.")
+        updateConditions()
+        return
+    end
     if (windType == windTypeLast)
         and (common.checkCellDiff(cell, cellLast) == false)
         and not (cell ~= cellLast) then
@@ -190,25 +164,10 @@ local function windCheck(e)
         debugLog(string.format("[#] old: %s | new: %s | useLast: %s | nextTrack: %s", moduleData[moduleName].old,
             moduleData[moduleName].new, useLast, track))
 
-        local saveVolume
-
-        if (config.altitudeWind) then
-            updateAltitudeStats()
-            local altVol = cellData.altitudeWindVolume
-            local windVol = config.volumes.modules[moduleName].volume / 100
-            debugLog("windVol: " .. windVol)
-            if (altVol) and (altVol ~= windVol) then
-                config.volumes.modules[moduleName].volume = altVol * 100
-                mwse.saveConfig("AURA", config)
-            end
-            saveVolume = true
-            debugLog("altitudeWindVolume: " .. tostring(altVol))
-        end
-
         if (cell.isOrBehavesAsExterior) then
             -- Using the same track when entering int/ext in same area; time/weather change will randomise it again --
             debugLog(string.format("Found exterior cell. useLast: %s", useLast))
-            sounds.play { module = moduleName, track = track, cell = cell, saveVolume = saveVolume }
+            sounds.play { module = moduleName, track = track, cell = cell }
         else
             debugLog("Found interior cell.")
             stopWindoors(true)
@@ -243,42 +202,9 @@ local function windCheck(e)
     debugLog("Cell check complete.")
 end
 
-local function altitudeCheck()
-    if cellData.playerUnderwater
-        or fader.isRunning { module = moduleName }
-        or common.isTimerAlive(moduleData[moduleName].nextTrackTimer)
-    then
-        return
-    end
-
-    local playing = modules.getCurrentlyPlaying(moduleName)
-    local lastVol = moduleData[moduleName].lastVolume
-    if not playing or not lastVol then return end
-
-    updateAltitudeStats()
-    local altitude = cellData.altitude
-    local newVol = cellData.altitudeWindVolume
-
-    if (altitude) and (altitude >= MIN_ALT) and (newVol) and (newVol ~= lastVol) then
-        debugLog(string.format("[altitudeWind] altitude: %s | newVol: %s", altitude, newVol))
-        local track, ref = table.unpack(playing)
-        local delta = math.abs(newVol - lastVol)
-        fader.fade {
-            module = moduleName,
-            fadeType = (newVol < lastVol) and "out" or "in",
-            track = track,
-            reference = ref,
-            volume = delta,
-            duration = 3,
-            saveVolume = true,
-        }
-    end
-end
-
 -- Pause interior timer on condition change trigger --
 local function onConditionChanged(e)
     if interiorTimer then interiorTimer:pause() end
-    if altitudeWindTimer then altitudeWindTimer:pause() end
     windCheck(e)
 end
 
@@ -300,19 +226,6 @@ local function onLoad()
             }
         end
         interiorTimer:pause()
-    end
-    if config.altitudeWind then
-        cellData.altitudeWindVolume = nil
-        cellData.altitude = nil
-        if not altitudeWindTimer then
-            altitudeWindTimer = timer.start {
-                duration = 1,
-                iterations = -1,
-                callback = altitudeCheck,
-                type = timer.simulate,
-            }
-        end
-        altitudeWindTimer:pause()
     end
 end
 

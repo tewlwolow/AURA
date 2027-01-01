@@ -151,15 +151,40 @@ local function addTooltip(elem, data)
     end)
 end
 
+-- Volume actually applied to the module, after altitude and other modifiers.
+local function getEffectivePercent(moduleName)
+    local volume = moduleData[moduleName].lastVolume
+        or volumeController.getVolume { module = moduleName, config = config }
+    return math.round(volume * 100)
+end
+
+-- With altitude scaling the slider value is only the base, so show both.
+local function getSliderLabel(sc, value, default)
+    if not sc.altitudeAffected then
+        return (sc.sliderType.labelFmt):format(value, default)
+    end
+    return ("%s: %s%%  (%s: %s%%)\n%s: %s%%"):format(messages.baseVolume, value, messages.default, default,
+        messages.currentVolume, getEffectivePercent(sc.moduleName))
+end
+
 local function updateTooltip(trackInfo, sc)
-    local baseVol = sc.volumeTableCurrent["volume"]
+    local baseVol = sc.volumeTableCurrent[sc.baseKey or "volume"]
     local lastVolumePercent = getLastVolumePercent(sc.moduleName)
     local currentVol = lastVolumePercent or baseVol
     local bv = messages.baseVolume
     local cv = messages.currentVolume
     local ft = messages.formulaTip
 
-    local info = ("%s\n\n%s: %s%%\n%s: %s%%"):format(ft, bv, baseVol, cv, currentVol)
+    local info
+    if sc.altitudeAffected then
+        info = ("%s: %s%%\n%s: %s%%\n%s: %s"):format(bv, baseVol, cv, currentVol,
+            messages.altitude, math.round(cellData.altitude or 0, 1))
+        if cellData.altitudeBaseline and sc.moduleName ~= "wind" then
+            info = ("%s\n%s: %s"):format(info, messages.altitudeBaseline, math.round(cellData.altitudeBaseline, 1))
+        end
+    else
+        info = ("%s\n\n%s: %s%%\n%s: %s%%"):format(ft, bv, baseVol, cv, currentVol)
+    end
     trackInfo:unregister(tes3.uiEvent.help)
     sc.tooltipData.liveUpdateInfo = info
     addTooltip(trackInfo, sc.tooltipData)
@@ -220,11 +245,10 @@ local function createSlider(parent, sc)
     slider.borderTop = 5
     slider.borderBottom = 5
     local sliderLabel = parent:createLabel { id = this.id_sliderLabel, text = "" }
-    sliderLabel.text = (sc.sliderType.labelFmt):format(current / mult, default)
+    sliderLabel.text = getSliderLabel(sc, current / mult, default)
 
     slider:register("PartScrollBar_changed", function(e)
         local newValue = slider:getPropertyInt("PartScrollBar_current") / mult
-        sliderLabel.text = (sc.sliderType.labelFmt):format(newValue, default)
         sc.volumeTableCurrent[sc.key] = newValue
         if sc.moduleName then
             adjustVolume { module = sc.moduleName, config = config }
@@ -234,6 +258,8 @@ local function createSlider(parent, sc)
             local trackVol = math.round(sc.weatherLoop.volume, 2)
             this.adjustedWeatherLoop = (this.weatherLoopOriginalVolume ~= trackVol) and sc.weatherLoop or nil
         end
+        -- After the adjustment, so the current volume is up to date.
+        sliderLabel.text = getSliderLabel(sc, newValue, default)
         if sc.tooltipShowVolumeStates then
             updateTooltip(trackInfo, sc)
         end
@@ -278,7 +304,7 @@ local function doExtremes()
         if fader.isRunning { module = "shelterWeather" } or cellData.volumeModifiedWeatherLoop then
             trackInfo.text = ("%s: %s\n%s: %s%% [?]"):format(cw.name, track.id, messages.adjustingAuto,
                 math.round(track.volume, 2) * 100)
-            addTooltip(trackInfo, {configOption = "shelterWeather"})
+            addTooltip(trackInfo, { configOption = "shelterWeather" })
             return
         end
 
@@ -293,7 +319,7 @@ local function doExtremes()
         if cellData.playerUnderwater and config.underwaterRain then
             trackInfo.text = ("%s\n%s: %s%% [?]"):format(trackInfo.text, messages.adjustingAuto,
                 math.round(track.volume, 2) * 100)
-            addTooltip(trackInfo, {configOption = "underwaterRain"})
+            addTooltip(trackInfo, { configOption = "underwaterRain" })
             return
         end
 
@@ -307,7 +333,17 @@ local function doRain()
     if (this.cell.isOrBehavesAsExterior) and cw and cw.rainLoopSound and cw.rainLoopSound:isPlaying() then
         track = cw.rainLoopSound
         rainType = cellData.rainType[cw.index]
-        if not rainType then return end -- Needs variable rain sounds. TODO: maybe add tooltip
+        if not rainType then -- Needs variable rain sounds
+            local entry = createEntry()
+            local trackInfo = entry:findChild(this.id_trackInfo)
+            trackInfo.text = ("%s: %s [?]"):format(cw.name, track.id)
+            trackInfo:register(tes3.uiEvent.help, function()
+                local tooltip = tes3ui.createTooltipMenu()
+                local label = tooltip:createLabel { text = messages.rainNotAdjustable }
+                label.wrapText = true
+            end)
+            return
+        end
     else
         return
     end
@@ -321,7 +357,7 @@ local function doRain()
     if fader.isRunning { module = "shelterWeather" } or cellData.volumeModifiedWeatherLoop then
         trackInfo.text = ("%s (%s): %s\n%s: %s%% [?]"):format(cw.name, rainType, track.id, messages.adjustingAuto,
             math.round(track.volume, 2) * 100)
-        addTooltip(trackInfo, {configOption = "shelterWeather"})
+        addTooltip(trackInfo, { configOption = "shelterWeather" })
         return
     end
 
@@ -336,7 +372,7 @@ local function doRain()
     if cellData.playerUnderwater and config.underwaterRain then
         trackInfo.text = ("%s\n%s: %s%% [?]"):format(trackInfo.text, messages.adjustingAuto,
             math.round(track.volume, 2) * 100)
-        addTooltip(trackInfo, {configOption = "underwaterRain"})
+        addTooltip(trackInfo, { configOption = "underwaterRain" })
         return
     end
 
@@ -417,14 +453,22 @@ local function doModules()
                 end
             end
             trackInfo.text = ("%s: %s: %s"):format(moduleName, messages.tracksPlaying, #info)
-            tooltipExtraInfo = ("[%s]: [%s] >> [%s]\n%s"):format(messages.track, messages.door, messages.doorDestinationCell, table.concat(info, "\n"))
+            tooltipExtraInfo = ("[%s]: [%s] >> [%s]\n%s"):format(messages.track, messages.door,
+                messages.doorDestinationCell, table.concat(info, "\n"))
         elseif moduleName == "wind" then
             if isExterior then
                 if config.altitudeWind and not isUnderwater then
+                    -- The slider sets the sea level volume; altitude does the rest.
                     configOption = "altitudeWind"
-                    trackInfo.text = ("%s: %s\n%s: %s%%"):format(moduleName, track.id, messages.adjustingAuto, lastVolumePercent)
-                    tooltipExtraInfo = ("%s: %s"):format(messages.altitude, math.round(cellData.altitude or 0, 1))
-                    entryCreateSlider = false
+                    configKey = "altitudeWindVolMin"
+                    sc.volumeTableCurrent = config.volumes.misc
+                    sc.volumeTableDefault = defaults.volumes.misc
+                    sc.sliderType = table.copy(sliderPercent)
+                    sc.sliderType.max = math.max(config.volumes.misc.altitudeWindVolMax,
+                        config.volumes.misc.altitudeWindVolMin)
+                    sc.baseKey = configKey
+                    sc.altitudeAffected = true
+                    sc.tooltipShowVolumeStates = true
                 else
                     configOption = "windSounds"
                     sc.sliderType = sliderPercent
@@ -473,9 +517,15 @@ local function doModules()
             if sc.tooltipShowVolumeStates ~= false then sc.tooltipShowVolumeStates = true end
         end
 
+        if config.altitudeAmbient and isExterior and not isUnderwater
+            and (moduleName == "outdoor" or moduleName == "populated") then
+            sc.altitudeAffected = true
+            sc.tooltipShowVolumeStates = true
+        end
+
         sc.key = configKey or "volume"
         sc.moduleName = moduleName
-        sc.tooltipData = {configOption = configOption, extraInfo = tooltipExtraInfo}
+        sc.tooltipData = { configOption = configOption, extraInfo = tooltipExtraInfo }
 
         if not trackInfo.text or trackInfo.text == "" then
             trackInfo.text = ("%s: %s"):format(moduleName, track.id)
@@ -665,6 +715,7 @@ function this.onUndo(e)
     config.volumes.modules = this.configPrevious.volumes.modules
     config.volumes.rain = this.configPrevious.volumes.rain
     config.volumes.extremeWeather = this.configPrevious.volumes.extremeWeather
+    config.volumes.misc.altitudeWindVolMin = this.configPrevious.volumes.misc.altitudeWindVolMin
     redraw()
 end
 
@@ -673,6 +724,7 @@ function this.onRestoreDefaults(e)
     config.volumes.modules = defaults.volumes.modules
     config.volumes.rain = defaults.volumes.rain
     config.volumes.extremeWeather = defaults.volumes.extremeWeather
+    config.volumes.misc.altitudeWindVolMin = defaults.volumes.misc.altitudeWindVolMin
     redraw(true)
     tes3.messageBox { message = messages.defaultsRestored }
 end

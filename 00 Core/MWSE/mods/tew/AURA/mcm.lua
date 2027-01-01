@@ -397,6 +397,23 @@ pageMisc:createSlider {
 	variable = registerVariable("altitudeWindVolMax", config.volumes.misc),
 }
 pageMisc:createYesNoButton {
+	label = messages.altitudeAmbient,
+	variable = registerVariable("altitudeAmbient"),
+	restartRequired = true,
+}
+pageMisc:createYesNoButton {
+	label = messages.altitudeAmbientRelative,
+	variable = registerVariable("altitudeAmbientRelative"),
+}
+pageMisc:createSlider {
+	label = string.format("%s %s = %s%%. %s %%", messages.altitudeAmbientVolMin, messages.default, defaults.volumes.misc.altitudeAmbientVolMin, messages.volume),
+	min = 0,
+	max = 100,
+	step = 1,
+	jump = 10,
+	variable = registerVariable("altitudeAmbientVolMin", config.volumes.misc),
+}
+pageMisc:createYesNoButton {
 	label = messages.playSplash,
 	variable = registerVariable("playSplash"),
 }
